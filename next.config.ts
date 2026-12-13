@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Build autonome : l'image Docker n'embarque que les fichiers utiles au serveur
+  output: "standalone",
 };
 
 export default nextConfig;
