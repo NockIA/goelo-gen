@@ -1,0 +1,79 @@
+name: Deploy
+
+# Se déclenche quand la CI se termine sur main ; le job build vérifie qu'elle a réussi
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Un seul déploiement à la fois ; un push plus récent attend la fin du précédent
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/nockia/goelo-gen-web
+  PUBLIC_URL: https://goelo-gen.nockia.duckdns.org
+
+jobs:
+  build:
+    # Uniquement après une CI verte déclenchée par un push
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      # Le commit validé par la CI, pas la tête de main au moment du déclenchement
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.event.workflow_run.head_sha }}
+            ${{ env.IMAGE }}:latest
+          build-args: |
+            NEXT_PUBLIC_SITE_URL=${{ env.PUBLIC_URL }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build
+    # Runner installé sur le serveur : il contacte GitHub, aucun port entrant à ouvrir
+    runs-on: [self-hosted, homelab]
+    permissions:
+      contents: read
+      packages: read
+    env:
+      # Lu par /srv/apps/goelo-gen/compose.yaml pour figer la version déployée
+      TAG: ${{ github.event.workflow_run.head_sha }}
+    defaults:
+      run:
+        working-directory: /srv/apps/goelo-gen
+    steps:
+      - name: Connexion à GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Récupérer l'image
+        run: docker compose pull
+      # --wait met le job en rouge si le conteneur ne devient pas sain
+      - name: Redémarrer le service
+        run: docker compose up -d --remove-orphans --wait --wait-timeout 120
+      - name: Nettoyer les anciennes images
+        run: docker image prune -f
+      # Le jeton expire avec le job, inutile de le laisser dans ~/.docker/config.json
+      - name: Déconnexion de GHCR
+        if: always()
+        run: docker logout ghcr.io
