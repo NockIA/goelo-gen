@@ -4,7 +4,7 @@
 
 Un outil gratuit pour generer du faux texte en breton authentique, destine aux developpeurs et designers.
 
-[Demo en ligne](https://goelo-gen.vercel.app/fr)
+[Demo en ligne](https://goelo-gen.nockia.duckdns.org/fr)
 
 ---
 
@@ -128,18 +128,6 @@ Le corpus de 10 000 phrases provient de [Leipzig Corpora Collection](https://wor
 
 Les phrases sont selectionnees aleatoirement sans repetition a l'echelle d'un paragraphe.
 Le parametre `seed` permet de reproduire exactement un resultat.
-
-## Deploiement
-
-### Vercel
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/votre-username/goeloGen)
-
-### Variables d'environnement
-
-```env
-NEXT_PUBLIC_SITE_URL=https://votre-domaine.com
-```
 
 ## Licence
 
